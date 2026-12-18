@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>パドック印メモ</title>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: #f1f3f5;
+    color: #212529;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", sans-serif;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    margin: 0 auto;
+    padding: 6px;
+    gap: 6px;
+  }
+  .top-bar {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    padding:6px 10px;
+  }
+  .count-control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .count-btn {
+    width: 48px;
+    height: 48px;
+    border: 1px solid #3a424c;
+    border-radius: 6px;
+    background: #2b3139;
+    color: #f8f9fa;
+    font-size: 32px;
+    font-weight: 900;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .count-btn:active {
+    background: #495057;
+  }
+  .count-val {
+    min-width: 70px;
+    text-align: center;
+    font-size: 28px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .action-group {
+    display: flex;
+    gap: 6px;
+  }
+  .act-btn {
+    height: 48px;
+    padding: 0 18px;
+    border: none;
+    border-radius: 6px;
+    font-size: 22px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .dl-btn {
+    background: #228be6;
+    color: #fff;
+  }
+  .dl-btn:active {
+    background: #1c7ed6;
+  }
+  .reset-btn {
+    background: #c92a2a;
+    color: #fff;
+  }
+  .reset-btn:active {
+    background: #a61e1e;
+  }
+  .grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(9, 1fr);
+    column-gap: 6px;
+    row-gap: 1px;
+    margin-top: 16px;
+  }
+  .row-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+  }
+  .row-item.disabled {
+    opacity: 0.45;
+  }
+  .num {
+    width: 42px;
+    text-align: center;
+    font-size: 28px;
+    font-weight: 400;
+    color: #495057;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
+  }
+
+  .num.mark-o {
+    color: #2f9e44;
+    font-size: 34px;
+    font-weight: 800;
+  }
+
+  .num.mark-x {
+    color: #e03131;
+    font-size: 28px;
+    font-weight: 400;
+  }
+
+  .seg {
+    display: flex;
+    flex: 1;
+    height: 90%;
+    overflow: hidden;
+    border-radius: 6px;
+    border: 1px solid #ced4da;
+  }
+
+  .choice {
+    flex: 1;
+    border: none;
+    background: #f8f9fa;
+    color: #495057;
+    font-size: 28px;
+    font-weight: 400;
+    cursor: pointer;
+  }
+
+  .choice[data-val="none"] {
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .choice + .choice {
+    border-left: 1px solid #ced4da;
+  }
+
+  .choice[data-val="x"].active {
+    background: #e03131;
+    color: #fff;
+    font-size: 28px;
+  }
+
+  .choice[data-val="none"].active {
+    background: #ced4da;
+    color: #fff;
+  }
+
+  .choice[data-val="o"].active {
+    background: #2f9e44;
+    color: #fff;
+    font-size: 28px;
+  }
+
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+  <div class="top-bar">
+
+    <div class="count-control">
+      <span>頭数</span>
+
+      <button
+        type="button"
+        class="count-btn"
+        id="decHead"
+        aria-label="頭数を減らす">
+        −
+      </button>
+
+      <span
+        class="count-val"
+        id="headLabel">
+        18頭
+      </span>
+
+      <button
+        type="button"
+        class="count-btn"
+        id="incHead"
+        aria-label="頭数を増やす">
+        ＋
+      </button>
+    </div>
+
+    <div class="action-group">
+
+      <button
+        type="button"
+        class="act-btn dl-btn"
+        id="savePngBtn">
+        保存
+      </button>
+
+      <button
+        type="button"
+        class="act-btn reset-btn"
+        id="resetBtn">
+        リセット
+      </button>
+
+    </div>
+
+  </div>
+
+  <div
+    class="grid"
+    id="grid">
+  </div>
+
+</div>
+
+<script>
+(function () {
+
+const STORAGE_KEY = "paddock_mark_memo_v1";
+const TOTAL_HORSES = 18;
+
+function getHorseNumber(row, col) {
+  return row * 2 + col + 1;
+}
+
+function defaultState() {
+
+  const marks = {};
+
+  for (let i = 1; i <= TOTAL_HORSES; i++) {
+    marks[i] = "none";
+  }
+
+  return {
+    headCount: TOTAL_HORSES,
+    marks
+  };
+}
+
+function loadState() {
+
+  try {
+
+    const raw =
+      sessionStorage.getItem(STORAGE_KEY);
+
+    if (!raw) {
+      return defaultState();
+    }
+
+    const parsed = JSON.parse(raw);
+
+    const base = defaultState();
+
+    const hc =
+      Number(parsed.headCount);
+
+    base.headCount =
+      (
+        Number.isInteger(hc) &&
+        hc >= 1 &&
+        hc <= TOTAL_HORSES
+      )
+        ? hc
+        : TOTAL_HORSES;
+
+    if (
+      parsed.marks &&
+      typeof parsed.marks === "object"
+    ) {
+
+      for (
+        let i = 1;
+        i <= TOTAL_HORSES;
+        i++
+      ) {
+
+        const v =
+          parsed.marks[i];
+
+        if (
+          v === "x" ||
+          v === "o" ||
+          v === "none"
+        ) {
+          base.marks[i] = v;
+        }
+      }
+    }
+
+    return base;
+
+  } catch (_) {
+
+    return defaultState();
+
+  }
+}
+
+let state = loadState();
+
+function saveState() {
+
+  try {
+
+    sessionStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(state)
+    );
+
+  } catch (_) {}
+}
+
+const gridEl =
+  document.getElementById("grid");
+
+const headLabelEl =
+  document.getElementById("headLabel");
+function buildGrid() {
+
+  const frag =
+    document.createDocumentFragment();
+
+  for (let r = 0; r < 9; r++) {
+
+    for (let c = 0; c < 2; c++) {
+
+      const num =
+        getHorseNumber(r, c);
+
+      const item =
+        document.createElement("div");
+
+      item.className = "row-item";
+      item.dataset.horse = num;
+
+      const numEl =
+        document.createElement("div");
+
+      numEl.className = "num";
+      numEl.textContent = num;
+
+      const seg =
+        document.createElement("div");
+
+      seg.className = "seg";
+
+      const opts = [
+        { val: "x", label: "×" },
+        { val: "none", label: "" },
+        { val: "o", label: "○" }
+      ];
+
+      opts.forEach(opt => {
+
+        const btn =
+          document.createElement("button");
+
+        btn.type = "button";
+        btn.className = "choice";
+
+        btn.dataset.horse = num;
+        btn.dataset.val = opt.val;
+
+        btn.textContent = opt.label;
+
+        btn.addEventListener(
+          "click",
+          () => {
+
+            if (
+              num > state.headCount
+            ) {
+              return;
+            }
+
+            state.marks[num] =
+              opt.val;
+
+            saveState();
+            render();
+          }
+        );
+
+        seg.appendChild(btn);
+      });
+
+      item.appendChild(numEl);
+      item.appendChild(seg);
+
+      frag.appendChild(item);
+    }
+  }
+
+  gridEl.appendChild(frag);
+}
+
+function render() {
+
+  headLabelEl.textContent =
+    state.headCount + "頭";
+
+  const items =
+    gridEl.querySelectorAll(
+      ".row-item"
+    );
+
+  items.forEach(item => {
+
+    const num =
+      Number(item.dataset.horse);
+
+    const currentVal =
+      state.marks[num] || "none";
+
+    item.classList.toggle(
+      "disabled",
+      num > state.headCount
+    );
+
+    const numEl =
+      item.querySelector(".num");
+
+    numEl.className = "num";
+
+    if (currentVal === "o") {
+      numEl.classList.add("mark-o");
+    }
+    else if (currentVal === "x") {
+      numEl.classList.add("mark-x");
+    }
+
+    const btns =
+      item.querySelectorAll(".choice");
+
+    btns.forEach(btn => {
+
+      btn.classList.toggle(
+        "active",
+        btn.dataset.val === currentVal
+      );
+
+    });
+
+  });
+}
+
+document
+  .getElementById("decHead")
+  .addEventListener(
+    "click",
+    () => {
+
+      if (state.headCount > 1) {
+
+        state.headCount--;
+        // 出走範囲から外れた馬の印は残さない
+        for (let i = state.headCount + 1; i <= TOTAL_HORSES; i++) {
+          state.marks[i] = "none";
+        }
+
+        saveState();
+        render();
+
+      }
+
+    }
+  );
+
+document
+  .getElementById("incHead")
+  .addEventListener(
+    "click",
+    () => {
+
+      if (
+        state.headCount <
+        TOTAL_HORSES
+      ) {
+
+        state.headCount++;
+
+        saveState();
+        render();
+
+      }
+
+    }
+  );
+
+document
+  .getElementById("resetBtn")
+  .addEventListener(
+    "click",
+    () => {
+
+      state.headCount = TOTAL_HORSES;
+
+      for (
+        let i = 1;
+        i <= TOTAL_HORSES;
+        i++
+      ) {
+
+        state.marks[i] = "none";
+
+      }
+
+      saveState();
+      render();
+
+    }
+  );
+
+document
+  .getElementById("savePngBtn")
+  .addEventListener(
+    "click",
+    () => {
+
+      const canvas =
+        document.createElement(
+          "canvas"
+        );
+
+      const width = 800;
+      // 出走頭数分だけ画像の行を作り、残りは描画しない
+      const activeRows = Math.ceil(state.headCount / 2);
+      const height = 1040 - (9 - activeRows) * 102;
+
+      canvas.width = width;
+      canvas.height = height;
+
+      const ctx =
+        canvas.getContext("2d");
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(
+        0,
+        0,
+        width,
+        height
+      );
+
+      ctx.fillStyle = "#212529";
+      ctx.font =
+        "bold 28px sans-serif";
+
+      ctx.fillText(
+        "パドック印メモ（" +
+        state.headCount +
+        "頭立て）",
+        28,
+        48
+      );
+
+      const startY = 76;
+      const rowH = 102;
+      const colW = 364;
+
+      const gapX = 20;
+      const marginX = 28;
+
+      for (
+        let r = 0;
+        r < activeRows;
+        r++
+      ) {
+
+        for (
+          let c = 0;
+          c < 2;
+          c++
+        ) {
+
+          const num =
+            getHorseNumber(r, c);
+
+          if (num > state.headCount) continue;
+
+          const x =
+            marginX +
+            c * (colW + gapX);
+
+          const y =
+            startY +
+            r * rowH;
+
+          const mark =
+            state.marks[num] ||
+            "none";
+
+          ctx.fillStyle =
+            "#ffffff";
+
+          ctx.fillRect(
+            x,
+            y,
+            colW,
+            rowH - 10
+          );
+
+          if (mark === "o") {
+            ctx.fillStyle =
+              "#2f9e44";
+          }
+          else if (
+            mark === "x"
+          ) {
+            ctx.fillStyle =
+              "#e03131";
+          }
+          else {
+            ctx.fillStyle =
+              "#868e96";
+          }
+
+          ctx.font =
+            mark === "none"
+              ? "400 26px sans-serif"
+              : "900 36px sans-serif";
+
+          ctx.fillText(
+            String(num),
+            x + 16,
+            y + 52
+          );
+
+          let markText = "";
+
+          if (mark === "o") {
+            markText = "○";
+          }
+          else if (
+            mark === "x"
+          ) {
+            markText = "×";
+          }
+
+          if (markText) {
+
+            ctx.fillStyle =
+              mark === "o"
+                ? "#2f9e44"
+                : "#e03131";
+
+            ctx.fillRect(
+              x + 70,
+              y + 14,
+              colW - 90,
+              rowH - 38
+            );
+
+            ctx.fillStyle =
+              "#ffffff";
+
+            ctx.font =
+              "bold 36px sans-serif";
+
+            ctx.textAlign =
+              "center";
+
+            ctx.fillText(
+              markText,
+              x +
+              70 +
+              (colW - 90) / 2,
+              y + 60
+            );
+
+            ctx.textAlign =
+              "left";
+          }
+
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      const now = new Date();
+
+      const pad =
+        n =>
+          String(n)
+            .padStart(2, "0");
+
+      const filename =
+        `paddock_${
+          now.getFullYear()
+        }${
+          pad(
+            now.getMonth() + 1
+          )
+        }${
+          pad(now.getDate())
+        }_${
+          pad(now.getHours())
+        }${
+          pad(now.getMinutes())
+        }.png`;
+
+      const link =
+        document.createElement("a");
+
+      link.download =
+        filename;
+
+      link.href =
+        canvas.toDataURL(
+          "image/png"
+        );
+
+      link.click();
+    }
+  );
+
+buildGrid();
+render();
+
+})();
+</script>
+
+</body>
+</html>
