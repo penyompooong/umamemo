@@ -40,7 +40,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 22px;
+    font-size: 18px;
     font-weight: 700;
   }
   .count-btn {
@@ -59,25 +59,29 @@
     background: #495057;
   }
   .count-val {
-    min-width: 70px;
+    min-width: 52px;
     text-align: center;
-    font-size: 28px;
+    font-size: 22px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
+ .count-control > span:first-child {
+  margin-right: -3px;
+　}
   .action-group {
     display: flex;
     gap: 6px;
   }
-  .act-btn {
-    height: 48px;
-    padding: 0 18px;
-    border: none;
-    border-radius: 6px;
-    font-size: 22px;
-    font-weight: 700;
-    cursor: pointer;
-  }
+ .act-btn {
+   height: 48px;
+   padding: 0 10px;
+   border: none;
+   border-radius: 6px;
+   font-size: 18px;
+   font-weight: 700;
+   white-space: nowrap;
+   cursor: pointer;
+ }
   .dl-btn {
     background: #228be6;
     color: #fff;
